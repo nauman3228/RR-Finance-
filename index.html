@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RR Doubling | Finance Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --primary-blue: #007bff; --bg-light: #f0f4f8; --text-dark: #333;
+            --text-gray: #777; --green: #28a745; --red: #dc3545; --shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-light); margin: 0; padding: 10px; color: var(--text-dark); display: flex; flex-direction: column; min-height: 100vh; }
+        .container { max-width: 500px; margin: auto; width: 100%; flex: 1; }
+
+        header { display: flex; align-items: center; padding: 15px; background: white; border-radius: 15px; margin-bottom: 15px; box-shadow: var(--shadow); }
+        .logo-box { background: var(--primary-blue); color: white; padding: 10px; border-radius: 10px; margin-right: 15px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+        header .title-group h1 { font-size: 1.1rem; margin: 0; color: #000; letter-spacing: 0.5px; font-weight: 700; }
+        header .title-group p { font-size: 0.75rem; margin: 0; color: var(--text-gray); font-weight: 600; text-transform: uppercase; }
+
+        .summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .card { background: white; padding: 12px 5px; border-radius: 12px; text-align: center; box-shadow: var(--shadow); }
+        .card span { font-size: 0.6rem; font-weight: 800; display: block; margin-bottom: 3px; color: var(--text-gray); text-transform: uppercase; }
+        .card h2 { margin: 0; font-size: 1rem; }
+
+        .box { background: white; padding: 15px; border-radius: 15px; margin-bottom: 15px; box-shadow: var(--shadow); }
+        .label { font-size: 0.7rem; font-weight: bold; color: var(--text-gray); margin-bottom: 2px; text-transform: uppercase; }
+        input, select, textarea { width: 100%; padding: 10px; margin: 5px 0 12px 0; border: 1px solid #eee; border-radius: 8px; box-sizing: border-box; background: #fafafa; font-size: 0.9rem; }
+        
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-primary { background: var(--primary-blue); color: white; }
+        .btn-outline { background: #f0f4f8; color: var(--primary-blue); margin-bottom: 10px; font-size: 0.75rem; border: 1px dashed var(--primary-blue); }
+        .btn-print { background: #343a40; color: white; margin-top: 15px; text-transform: uppercase; letter-spacing: 1px; }
+
+        .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; }
+        .pagination button { width: 75px; padding: 8px; border: 1px solid #ddd; border-radius: 8px; background: white; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
+        .pagination button:disabled { color: #ccc; background: #f9f9f9; cursor: not-allowed; border-color: #eee; }
+        .page-info { font-size: 0.75rem; font-weight: bold; color: var(--text-gray); }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 0.65rem; color: var(--text-gray); padding-bottom: 10px; border-bottom: 1px solid #eee; text-transform: uppercase; }
+        td { padding: 12px 5px; font-size: 0.8rem; border-bottom: 1px solid #f9f9f9; vertical-align: top; }
+        .del-btn { color: #ff4d4d; border: none; background: none; font-size: 1.1rem; cursor: pointer; }
+
+        footer { text-align: center; padding: 20px 10px; margin-top: auto; }
+        footer .dev-text { font-size: 0.85rem; color: #555; margin-bottom: 4px; }
+        footer .wa-link { color: #25D366; text-decoration: none; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+        #printArea { display: none; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; }
+            #printArea { display: block; padding: 20px; }
+            .print-grid { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #000; margin-top: 10px; }
+            .side { border: 0.5px solid #000; padding: 10px; min-height: 500px; }
+            .side-title { text-align: center; font-weight: bold; border-bottom: 2px solid #000; padding-bottom: 5px; background: #eee; }
+            .p-row { display: flex; justify-content: space-between; font-size: 0.75rem; border-bottom: 1px solid #eee; padding: 5px 0; }
+            .p-total { border-top: 2px solid #000; font-weight: bold; margin-top: 10px; padding-top: 5px; display: flex; justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container no-print">
+    <header>
+        <div class="logo-box"><i class="fas fa-file-invoice-dollar"></i></div>
+        <div class="title-group">
+            <h1>RR DOUBLING</h1>
+            <p>Finance Tracker</p>
+        </div>
+    </header>
+
+    <div class="summary">
+        <div class="card"><span style="color:var(--green)">TOTAL IN</span><h2 id="totalIn">0</h2></div>
+        <div class="card"><span style="color:var(--red)">OUT</span><h2 id="totalOut">0</h2></div>
+        <div class="card"><span style="color:var(--primary-blue)">BALANCE</span><h2 id="balanceText">0</h2></div>
+    </div>
+
+    <div class="box">
+        <button class="btn btn-outline" onclick="toggleModal(true)"><i class="fas fa-cog"></i> MANAGE ACCOUNTS</button>
+        <div style="display: flex; gap: 10px;">
+            <div style="flex: 1;"><div class="label">Date</div><input type="date" id="date"></div>
+            <div style="flex: 1;"><div class="label">Type</div><select id="type"><option value="In">Income</option><option value="Out" selected>Expense</option></select></div>
+        </div>
+        <div class="label">Account</div>
+        <select id="accountDropdown"></select>
+        <div class="label">Price (RS)</div>
+        <input type="number" id="price" placeholder="0.00">
+        <div class="label">Details</div>
+        <textarea id="details" rows="2" placeholder="Notes..."></textarea>
+        <button class="btn btn-primary" onclick="addTransaction()"><i class="fas fa-plus"></i> SAVE TRANSACTION</button>
+    </div>
+
+    <div class="box">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:15px;">
+            <select id="filterAccount" onchange="updateDashboard()"></select>
+            <select id="filterRange" onchange="handleRangeChange()">
+                <option value="All">All Time</option>
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly (Sat-Fri)</option>
+                <option value="Monthly">Monthly</option>
+            </select>
+        </div>
+
+        <table>
+            <thead><tr><th>Account/Date</th><th>Price</th><th>Type</th><th>Act</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+
+        <div class="pagination">
+            <button id="prevBtn" onclick="changePage(-1)">Prev</button>
+            <span class="page-info" id="pageNumber">Page 1 of 1</span>
+            <button id="nextBtn" onclick="changePage(1)">Next</button>
+        </div>
+        <button class="btn btn-print" onclick="printReport()"><i class="fas fa-print"></i> PRINT</button>
+    </div>
+
+    <footer>
+        <div class="dev-text">Developed by <strong>Nauman</strong></div>
+        <a href="https://wa.me/923226251618" class="wa-link" target="_blank">
+            <i class="fab fa-whatsapp"></i> 03226251618
+        </a>
+    </footer>
+</div>
+
+<div id="printArea">
+    <h2 style="text-align:center;">RR DOUBLING - BALANCE SHEET</h2>
+    <div class="print-grid">
+        <div class="side">
+            <div class="side-title">EXPENSES (Debit)</div>
+            <div id="p-exp-list"></div><div id="p-bal-exp"></div>
+            <div class="p-total"><span>TOTAL (RS)</span><span id="p-tot-exp">0</span></div>
+        </div>
+        <div class="side">
+            <div class="side-title">INCOME (Credit)</div>
+            <div id="p-inc-list"></div><div id="p-bal-inc"></div>
+            <div class="p-total"><span>TOTAL (RS)</span><span id="p-tot-inc">0</span></div>
+        </div>
+    </div>
+</div>
+
+<div id="accountModal" class="no-print" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; align-items:center; justify-content:center;">
+    <div style="background:white; padding:20px; border-radius:15px; width:85%; max-width:350px;">
+        <h3>Manage Accounts</h3>
+        <input type="text" id="newAccountName" placeholder="Account Name">
+        <button class="btn btn-primary" onclick="addNewAccount()">ADD</button>
+        <div id="accountTags" style="margin-top:15px; max-height:150px; overflow-y:auto; border-top:1px solid #eee; padding-top:10px;"></div>
+        <button class="btn btn-outline" onclick="toggleModal(false)" style="margin-top:15px;">CLOSE</button>
+    </div>
+</div>
+
+<script>
+    // --- FIREBASE INITIALIZATION ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyDpNvovsjwl8VX3Lk2Yqznp9V7iE1mL1oo",
+        authDomain: "rr-finance-eb42a.firebaseapp.com",
+        projectId: "rr-finance-eb42a",
+        databaseURL: "https://rr-finance-eb42a-default-rtdb.firebaseio.com/",
+        storageBucket: "rr-finance-eb42a.firebasestorage.app",
+        messagingSenderId: "30935164918",
+        appId: "1:30935164918:web:3d4b53348cb0a1905c09d7"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let transactions = [];
+    let accounts = [];
+    let currentPage = 1;
+    const recordsPerPage = 5;
+
+    // --- FETCH DATA FROM FIREBASE ---
+    db.ref('accounts').on('value', (snap) => {
+        accounts = snap.val() ? Object.values(snap.val()) : ["Cash Sale", "Salary"];
+        renderAccounts();
+    });
+
+    db.ref('transactions').on('value', (snap) => {
+        const data = snap.val();
+        transactions = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
+        updateDashboard();
+    });
+
+    function renderAccounts() {
+        const d = document.getElementById('accountDropdown'), fd = document.getElementById('filterAccount'), tags = document.getElementById('accountTags');
+        d.innerHTML = '<option value="">-- Select Account --</option>'; fd.innerHTML = '<option value="All">All Accounts</option>'; tags.innerHTML = '';
+        accounts.forEach((a, i) => {
+            d.innerHTML += `<option value="${a}">${a}</option>`; fd.innerHTML += `<option value="${a}">${a}</option>`;
+            tags.innerHTML += `<div style="display:inline-block; background:#eee; padding:4px 8px; margin:2px; border-radius:5px; font-size:0.7rem;">${a} <span onclick="removeAccount(${i})" style="color:red; cursor:pointer;">×</span></div>`;
+        });
+    }
+
+    function addNewAccount() {
+        const v = document.getElementById('newAccountName').value.trim();
+        if(v) { db.ref('accounts').push(v); document.getElementById('newAccountName').value = ''; }
+    }
+    
+    function removeAccount(i) {
+        const accName = accounts[i];
+        db.ref('accounts').orderByValue().equalTo(accName).once('value', snapshot => {
+            snapshot.forEach(child => child.ref.remove());
+        });
+    }
+
+    function getFiltered() {
+        const acc = document.getElementById('filterAccount').value, range = document.getElementById('filterRange').value;
+        return transactions.filter(t => {
+            const accOk = (acc === 'All' || t.account === acc);
+            let dateOk = true;
+            const tDate = new Date(t.date); tDate.setHours(0,0,0,0);
+            const today = new Date(); today.setHours(0,0,0,0);
+            if(range === 'Daily') dateOk = (tDate.getTime() === today.getTime());
+            else if(range === 'Weekly') {
+                let start = new Date(today);
+                let diff = (today.getDay() === 6) ? 0 : -(today.getDay() + 1);
+                start.setDate(today.getDate() + diff);
+                let end = new Date(start); end.setDate(start.getDate() + 6);
+                dateOk = (tDate >= start && tDate <= end);
+            } else if(range === 'Monthly') dateOk = (tDate.getMonth() === today.getMonth());
+            return accOk && dateOk;
+        });
+    }
+
+    function updateDashboard() {
+        const filtered = getFiltered();
+        const totalPages = Math.ceil(filtered.length / recordsPerPage) || 1;
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const inc = filtered.filter(t => t.type === 'In').reduce((s,t) => s + Number(t.price), 0);
+        const exp = filtered.filter(t => t.type === 'Out').reduce((s,t) => s + Number(t.price), 0);
+        document.getElementById('totalIn').innerText = inc.toLocaleString();
+        document.getElementById('totalOut').innerText = exp.toLocaleString();
+        document.getElementById('balanceText').innerText = (inc - exp).toLocaleString();
+
+        const body = document.getElementById('tableBody'); body.innerHTML = '';
+        const sorted = filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        sorted.slice((currentPage-1)*recordsPerPage, currentPage*recordsPerPage).forEach(t => {
+            body.innerHTML += `<tr><td><strong>${t.account}</strong><br>${t.date}</td><td>${t.price}</td><td style="color:${t.type==='In'?'green':'red'};font-weight:bold;">${t.type}</td><td><button class="del-btn" onclick="deleteEntry('${t.id}')">✖</button></td></tr>`;
+        });
+
+        document.getElementById('pageNumber').innerText = `Page ${currentPage} of ${totalPages}`;
+        document.getElementById('prevBtn').disabled = (currentPage === 1);
+        document.getElementById('nextBtn').disabled = (currentPage >= totalPages);
+    }
+
+    function addTransaction() {
+        const d = document.getElementById('date').value, a = document.getElementById('accountDropdown').value, p = document.getElementById('price').value, t = document.getElementById('type').value, det = document.getElementById('details').value;
+        if(!d || !a || !p) return alert("Fill required fields!");
+        db.ref('transactions').push({date:d, account:a, price:p, type:t, details:det});
+        document.getElementById('price').value = ''; document.getElementById('details').value = '';
+    }
+
+    function deleteEntry(id) { if(confirm("Delete record?")) db.ref('transactions/' + id).remove(); }
+    function changePage(s) { currentPage += s; updateDashboard(); }
+    function toggleModal(s) { document.getElementById('accountModal').style.display = s ? 'flex' : 'none'; }
+    function handleRangeChange() { updateDashboard(); }
+
+    document.getElementById('date').valueAsDate = new Date();
+</script>
+</body>
+</html>
